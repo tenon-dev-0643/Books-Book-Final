@@ -65,7 +65,7 @@ function normalizeText(value) {
 function toHalfWidthNumber(value) {
   return String(value || "").replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 }
-/* 巻数抽出: 「第12巻」「(12)」「 12」の3形式に対応 */
+/* 巻数抽出: 「第12巻」「(12)」「 12」の数字形式と、「上巻」「前編」などのラベル形式に対応 */
 function extractVolume(bookTitle, registeredTitle) {
   const withoutSeries = String(bookTitle || "").replace(String(registeredTitle || ""), "");
   const normalized = toHalfWidthNumber(withoutSeries);
@@ -73,13 +73,52 @@ function extractVolume(bookTitle, registeredTitle) {
     const match = normalized.match(pattern);
     if (match) return match[1];
   }
-  return "";
+  const label = normalized.match(/(前編|後編|完結編)/) || normalized.match(/([上中下])\s*巻/) || normalized.match(/\s([上中下])\s*$/);
+  return label ? label[1] : "";
+}
+/* 巻ラベルの表示形: 数字と上中下は「〜巻」を付け、前編・後編・完結編はそのまま */
+function volumeLabel(volume) {
+  const v = String(volume ?? "");
+  return /^(前編|後編|完結編)$/.test(v) ? v : `${v}巻`;
+}
+/* 巻ラベルを順序づけできる形に分解する。解釈できない場合は null */
+function parseVolumeLabel(volume) {
+  const v = toHalfWidthNumber(String(volume ?? "").trim());
+  if (/^\d{1,3}$/.test(v)) return { kind: "num", n: Number(v), order: Number(v) * 10 };
+  if (v === "上") return { kind: "part", part: "上", order: 1 };
+  if (v === "中") return { kind: "part", part: "中", order: 2 };
+  if (v === "下") return { kind: "part", part: "下", order: 3 };
+  if (v === "前編") return { kind: "hen", part: "前編", order: 1 };
+  if (v === "後編") return { kind: "hen", part: "後編", order: 2 };
+  return null;
+}
+/* 最新の既知の巻から次の巻ラベルを推測する（strong=本命、weak=保険）。
+   基準は登録済みの最新巻で、発売済みの未取り込み候補も加える。
+   推測は追加検索と加点だけに使い、候補の絞り込みには使わない */
+function predictNextVolumes(registeredTitle) {
+  const none = { strong: [], weak: [], base: "" };
+  const pool = [];
+  for (const r of state.releases) if (r.titleId === registeredTitle.id) pool.push({ volume: r.volume, date: r.date || "" });
+  const today = isoDate(new Date());
+  for (const c of state.candidates) if (c.titleId === registeredTitle.id && c.date && c.date <= today) pool.push({ volume: c.volume, date: c.date });
+  const known = pool.filter((p) => parseVolumeLabel(p.volume));
+  if (!known.length) return none;
+  known.sort((a, b) => b.date.localeCompare(a.date) || parseVolumeLabel(b.volume).order - parseVolumeLabel(a.volume).order);
+  const base = parseVolumeLabel(known[0].volume);
+  const baseLabel = String(known[0].volume);
+  if (base.kind === "num") return { strong: [String(base.n + 1)], weak: [], base: baseLabel };
+  if (base.kind === "part" && base.part === "上") return { strong: ["下"], weak: ["中"], base: baseLabel };
+  if (base.kind === "part" && base.part === "中") return { strong: ["下"], weak: [], base: baseLabel };
+  if (base.kind === "hen" && base.part === "前編") return { strong: ["後編"], weak: [], base: baseLabel };
+  return { strong: [], weak: [], base: baseLabel }; /* 下巻・後編の次は推測しない */
 }
 /* 書名からシリーズ名だけを取り出す（巻数・版表記を除去） */
 function guessSeriesName(rawTitle) {
   return String(rawTitle || "")
     .replace(/[（(\[［].*?[）)\]］]/g, "")
     .replace(/第?\d+\s*巻/g, "")
+    .replace(/[上中下]\s*巻/g, "")
+    .replace(/(前編|後編|完結編)/g, "")
     .replace(/vol\.?\s*\d+/gi, "")
     .replace(/\d+\s*$/, "")
     .replace(/\s+/g, " ").trim();
@@ -103,17 +142,22 @@ function isbnFromText(value) {
 }
 /* ---------- スコアリング（閾値45未満は候補に出さない） ---------- */
 const NEGATIVE_WORDS = /小説|novel|公式ガイド|ガイドブック|ファンブック|画集|完全版|文庫版|新装版/i;
-function scoreBookTitle(bookTitle, authors, registeredTitle) {
+function scoreBookTitle(bookTitle, authors, registeredTitle, predicted) {
   let score = 0;
   if (normalizeText(bookTitle).includes(normalizeText(registeredTitle.name))) score += 55;
   if (registeredTitle.author && normalizeText(authors).includes(normalizeText(registeredTitle.author))) score += 25;
-  if (extractVolume(bookTitle, registeredTitle.name)) score += 10;
+  const label = extractVolume(bookTitle, registeredTitle.name);
+  if (label) score += 10;
+  if (predicted && label) {
+    if (predicted.strong.includes(label)) score += 20;
+    else if (predicted.weak.includes(label)) score += 8;
+  }
   if (NEGATIVE_WORDS.test(bookTitle)) score -= 30;
   return score;
 }
-function scoreGoogleVolume(volume, registeredTitle) {
+function scoreGoogleVolume(volume, registeredTitle, predicted) {
   const info = volume.volumeInfo || {};
-  let score = scoreBookTitle(info.title || "", (info.authors || []).join(" "), registeredTitle);
+  let score = scoreBookTitle(info.title || "", (info.authors || []).join(" "), registeredTitle, predicted);
   if (normalizeDate(info.publishedDate)) score += 10;
   if (daysUntil(normalizeDate(info.publishedDate) || "1970-01-01") >= -45) score += 8;
   return score;
@@ -394,8 +438,9 @@ async function ensureReleaseCover(release) {
   }
 }
 
-async function searchGoogleCandidates(registeredTitle) {
+async function searchGoogleCandidates(registeredTitle, extraTerm = "", predicted = null) {
   const query = [`intitle:${registeredTitle.name}`];
+  if (extraTerm) query.push(extraTerm);
   if (registeredTitle.author) query.push(`inauthor:${registeredTitle.author}`);
   const params = new URLSearchParams({ q: query.join(" "), orderBy: "newest",
     printType: "books", langRestrict: "ja", maxResults: "20", country: "JP" });
@@ -406,7 +451,7 @@ async function searchGoogleCandidates(registeredTitle) {
   const candidates = [];
   for (const volume of (Array.isArray(data.items) ? data.items : [])) {
     const info = volume.volumeInfo || {};
-    const score = scoreGoogleVolume(volume, registeredTitle);
+    const score = scoreGoogleVolume(volume, registeredTitle, predicted);
     if (score < 45) continue;
     const isbn = getIsbn(info);
     const openBdDate = await fetchOpenBdDate(isbn);
@@ -441,7 +486,7 @@ async function ndlFetch(params, retries = 2, signal) {
   return res;
 }
 /* 修正3: ISBNは全ての dc:identifier から探す。日付は pubDate や openBD で補う */
-async function searchNdlCandidates(registeredTitle) {
+async function searchNdlCandidates(registeredTitle, predicted = null) {
   const params = new URLSearchParams({ cnt: "20", title: registeredTitle.name, mediatype: "books" });
   const res = await ndlFetch(params);
   if (!res.ok) throw new Error(res.status === 429
@@ -457,7 +502,7 @@ async function searchNdlCandidates(registeredTitle) {
     const publisher = xmlText(item, "dc:publisher");
     const link = xmlText(item, "link");
     /* 先にタイトル・作者だけで見込みのない候補を除外（日付で最大+10点） */
-    const baseScore = scoreBookTitle(bookTitle, authors, registeredTitle);
+    const baseScore = scoreBookTitle(bookTitle, authors, registeredTitle, predicted);
     if (baseScore + 10 < 45) continue;
     const isbn = [...item.getElementsByTagName("dc:identifier")]
       .map((n) => isbnFromText(n.textContent)).find(Boolean) || "";
@@ -481,9 +526,15 @@ async function searchNdlCandidates(registeredTitle) {
 async function searchTitleCandidates(registeredTitle) {
   const all = [], errors = [];
   let ok = 0;
-  try { all.push(...await searchGoogleCandidates(registeredTitle)); ok++; }
+  const predicted = predictNextVolumes(registeredTitle);
+  try { all.push(...await searchGoogleCandidates(registeredTitle, "", predicted)); ok++; }
   catch (e) { errors.push(e.message); }
-  try { all.push(...await searchNdlCandidates(registeredTitle)); ok++; }
+  /* 推測した次の巻だけを追加でピンポイント検索する（失敗しても広い検索の結果を優先） */
+  for (const label of predicted.strong) {
+    try { all.push(...await searchGoogleCandidates(registeredTitle, volumeLabel(label), predicted)); ok++; }
+    catch (e) { /* 追加検索の失敗は無視する */ }
+  }
+  try { all.push(...await searchNdlCandidates(registeredTitle, predicted)); ok++; }
   catch (e) { errors.push(e.message); }
   if (!all.length && errors.length && ok === 0) throw new Error(errors.join(" / "));
   return uniqueItems(all, (c) => c.id);
@@ -679,7 +730,7 @@ function renderHome() {
       ${coverHTML(next.thumbnailUrl || t?.thumbnailUrl, t?.name)}
       <div class="hero-info">
         <p class="hero-label">次に買う1冊</p>
-        <p class="hero-title">${esc(t?.name || "")} ${esc(next.volume)}巻</p>
+        <p class="hero-title">${esc(t?.name || "")} ${esc(volumeLabel(next.volume))}</p>
         <p class="hero-count">${d === 0 ? "今日" : `あと${d}<small>日</small>`}</p>
         <p class="hero-date">${esc(fmtDate.format(dateOnly(next.date)))} 発売${next.price ? " ・ " + esc(formatPrice(next.price)) : ""}</p>
       </div></article>`));
@@ -712,7 +763,7 @@ function releaseRow(r) {
   const t = titleFor(r.titleId);
   const row = el(`<button type="button" class="row-card">
     ${coverHTML(r.thumbnailUrl || t?.thumbnailUrl, t?.name)}
-    <span class="row-main"><span class="row-title">${esc(t?.name || "")} ${esc(r.volume)}巻</span><br>
+    <span class="row-main"><span class="row-title">${esc(t?.name || "")} ${esc(volumeLabel(r.volume))}</span><br>
     <span class="row-sub">${esc(fmtDate.format(dateOnly(r.date)))}${r.memo ? " ・ " + esc(r.memo) : ""}</span></span>
     <span class="row-side"><span class="chip ${urgencyClass(r.date)}">${esc(daysLabel(r.date))}</span></span>
   </button>`);
@@ -749,7 +800,7 @@ function renderLibrary() {
       </span>
       <span class="shelf-title">${esc(t.name)}</span>
       <span class="shelf-sub">${esc(t.author || "")}</span>
-      <span class="shelf-sub">${next ? `次は${esc(next.volume)}巻 ・ ${esc(nextDate)}` : `発売予定 ${count}件`}</span>
+      <span class="shelf-sub">${next ? `次は${esc(volumeLabel(next.volume))} ・ ${esc(nextDate)}` : `発売予定 ${count}件`}</span>
     </button>`);
     card.addEventListener("click", () => openDetail(t.id));
     return card;
@@ -815,7 +866,7 @@ function openDetail(titleId) {
     const isReleased = daysUntil(r.date) <= 0;
     const row = el(`<div class="row-card${r.purchased ? " is-purchased" : ""}" style="cursor:default">
       ${coverHTML(r.thumbnailUrl || t.thumbnailUrl, t.name)}
-      <span class="row-main"><span class="row-title">${esc(r.volume)}巻</span><br>
+      <span class="row-main"><span class="row-title">${esc(volumeLabel(r.volume))}</span><br>
       <span class="row-sub">${esc(fmtDate.format(dateOnly(r.date)))} ・ ${esc(daysLabel(r.date))}${r.memo ? " ・ " + esc(r.memo) : ""}${r.price ? " ・ " + esc(formatPrice(r.price)) : ""}</span></span>
       ${isReleased ? `<button class="mini-button buy-toggle${r.purchased ? " is-on" : ""}" type="button">${r.purchased ? "購入済み" : "購入した"}</button>` : ""}
       <button class="mini-button danger release-delete" type="button">削除</button></div>`);
@@ -894,7 +945,7 @@ function candidateCard(c) {
   const card = el(`<article class="candidate">
     ${coverHTML(c.thumbnail, c.bookTitle)}
     <div class="candidate-main"><div class="row-title">${esc(c.bookTitle)}</div>
-    <div class="row-sub">${esc(c.volume)}巻 ・ ${esc(c.date)}（${esc(daysLabel(c.date))}） ・ ${esc(c.sourceLabel)}${c.price ? " ・ " + esc(formatPrice(c.price)) : ""}</div>
+    <div class="row-sub">${esc(volumeLabel(c.volume))} ・ ${esc(c.date)}（${esc(daysLabel(c.date))}） ・ ${esc(c.sourceLabel)}${c.price ? " ・ " + esc(formatPrice(c.price)) : ""}</div>
     <div class="score-bar" aria-label="当てはまり度 ${c.score}"><i style="width:${Math.min(100, Math.max(0, c.score))}%"></i></div></div>
     <button class="secondary-button" type="button">取り込む</button></article>`);
   card.querySelector("button").addEventListener("click", () => importCandidate(c.id));
@@ -1359,7 +1410,7 @@ async function checkNotifications({ automatic = false, force = false } = {}) {
     const browserKey = `browser:${key}`;
     const discordKey = `discord:${key}`;
     const t = titleFor(r.titleId);
-    const message = `📚 ${t?.name || ""} ${r.volume}巻 は ${daysLabel(r.date)}（${r.date}）`;
+    const message = `📚 ${t?.name || ""} ${volumeLabel(r.volume)} は ${daysLabel(r.date)}（${r.date}）`;
     let deliveredThisRelease = false;
     const browserEnabled = (state.autoNotify || force) && "Notification" in window && Notification.permission === "granted";
     const discordEnabled = (!automatic || state.autoNotify || force) && !!state.discordWebhookUrl;
