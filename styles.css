@@ -321,3 +321,147 @@ body{overscroll-behavior-y:none}
 /* ---------- 購入フラグ ---------- */
 .buy-toggle.is-on{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:700}
 .row-card.is-purchased{border-color:var(--accent)}
+
+/* ============================================================
+   新デザイン（html[data-design="new"] のときだけ有効）
+   白＋黒インクの土台、赤と黄のアクセント、太いゴシック、
+   表紙主役、黒枠＋ハードシャドウ。旧デザインは上の定義のまま。
+   デザイントークン先行: 色・余白・角丸・行間・字間・モーション
+   ============================================================ */
+html[data-design="new"]{
+  --bg:#ffffff; --surface:#ffffff; --surface-2:#f6f2e7;
+  --ink:#141414; --ink-2:#4c4c4c; --line:#141414;
+  --accent:#d90429; --accent-ink:#ffffff;
+  --urgent:#d90429; --soon:#b54708; --calm:#027a48;
+  --yellow:#ffd400;
+  --radius:6px;
+  --shadow:4px 4px 0 #141414;
+  --border:2px solid #141414;
+  --dur-fast:140ms; --dur:240ms; --dur-slow:520ms;
+  --ease:cubic-bezier(.22,1,.36,1);
+  color-scheme:light;
+}
+html[data-design="new"] body{
+  font-family:"Zen Kaku Gothic New",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+  font-weight:500; line-height:1.6; letter-spacing:.01em;
+  font-feature-settings:"tnum" 1;
+}
+html[data-design="new"] h1,html[data-design="new"] h2,html[data-design="new"] h3{
+  font-weight:900; letter-spacing:.02em; line-height:1.35;
+}
+html[data-design="new"] .view-title{font-size:1.7rem}
+html[data-design="new"] .section-head h2{font-size:1.2rem}
+html[data-design="new"] .section-head{border-bottom:3px solid var(--ink);padding-bottom:6px}
+html[data-design="new"] .group-label{color:var(--ink);font-weight:900}
+
+/* アイコン: 新デザインでは統一SVG、旧デザインでは従来のグリフ */
+.icon-svg{display:none}
+html[data-design="new"] .icon-svg{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.28em}
+html[data-design="new"] .icon-glyph{display:none}
+html[data-design="new"] .tab-icon{font-size:1.25rem;line-height:1}
+
+/* レール / タブバー */
+html[data-design="new"] .rail{background:var(--surface);border-top:3px solid var(--ink)}
+html[data-design="new"] .tab{color:var(--ink-2);font-weight:700}
+html[data-design="new"] .tab.is-active{color:var(--accent);font-weight:900}
+html[data-design="new"] .tab.is-active::before{width:36px;height:5px;border-radius:0;background:var(--yellow);box-shadow:inset 0 0 0 1.5px var(--ink)}
+html[data-design="new"] .tab-badge{background:var(--accent);border:1.5px solid var(--ink);border-radius:4px;font-weight:900}
+html[data-design="new"] .brand-mark{background:var(--accent);color:#fff;border:2px solid var(--ink);border-radius:4px;box-shadow:3px 3px 0 var(--ink);font-weight:900}
+html[data-design="new"] .brand-name{font-weight:900}
+@media (min-width:1024px){
+  html[data-design="new"] .rail{border-top:0;border-right:3px solid var(--ink)}
+  html[data-design="new"] .tab{border-radius:6px}
+  html[data-design="new"] .tab.is-active{background:var(--yellow);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+  html[data-design="new"] .rail-add{background:var(--accent);color:#fff;border:var(--border);border-radius:6px;box-shadow:var(--shadow);font-weight:900}
+}
+
+/* ヒーロー: 黄地に黒枠、表紙とカウントダウンを大きく */
+html[data-design="new"] .hero{background:var(--yellow);color:var(--ink);border:3px solid var(--ink);
+  border-radius:8px;box-shadow:6px 6px 0 var(--ink);padding:20px}
+html[data-design="new"] .hero img,html[data-design="new"] .hero .cover-fallback{
+  width:118px;height:170px;border:2.5px solid var(--ink);border-radius:4px;box-shadow:4px 4px 0 rgb(0 0 0/.85)}
+html[data-design="new"] .hero-label{font-weight:900;opacity:1;letter-spacing:.12em}
+html[data-design="new"] .hero-title{font-size:1.45rem;font-weight:900}
+html[data-design="new"] .hero-count{font-size:3rem;color:var(--accent);-webkit-text-stroke:1px var(--ink)}
+html[data-design="new"] .hero-empty{border:2.5px dashed var(--ink);border-radius:8px}
+html[data-design="new"] .chip{border:1.5px solid var(--ink);border-radius:4px;font-weight:900;background:#fff}
+html[data-design="new"] .chip.urgent{background:var(--accent);color:#fff}
+html[data-design="new"] .chip.soon{background:#ff8a00;color:var(--ink)}
+html[data-design="new"] .chip.calm{background:#2fbf71;color:var(--ink)}
+
+/* 行型カード / 候補 / 詳細 */
+html[data-design="new"] .row-card,html[data-design="new"] .candidate,html[data-design="new"] .detail-head,
+html[data-design="new"] .empty-state,html[data-design="new"] .bulk-bar,html[data-design="new"] .stat,
+html[data-design="new"] .settings-group{
+  border:var(--border);border-radius:var(--radius);box-shadow:3px 3px 0 var(--ink);background:var(--surface)}
+html[data-design="new"] .row-card img,html[data-design="new"] .row-card .cover-fallback,
+html[data-design="new"] .candidate img,html[data-design="new"] .candidate .cover-fallback{
+  width:56px;height:80px;border:2px solid var(--ink);border-radius:3px}
+html[data-design="new"] .detail-head img,html[data-design="new"] .detail-head .cover-fallback{
+  width:96px;height:138px;border:2.5px solid var(--ink);border-radius:4px;box-shadow:4px 4px 0 var(--ink)}
+html[data-design="new"] .row-title{font-weight:900}
+html[data-design="new"] .row-days{font-weight:900;color:var(--accent)}
+html[data-design="new"] .stat-value{font-weight:900;font-size:1.5rem}
+html[data-design="new"] .cover-fallback{color:transparent;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 0 4 5.5z'/%3E%3Cpath d='M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:center;background-size:42%}
+
+/* 本棚: 表紙主役、黒枠＋ハードシャドウ */
+html[data-design="new"] .shelf{gap:22px 14px}
+html[data-design="new"] .shelf-cover{border:2.5px solid var(--ink);border-radius:4px;box-shadow:4px 4px 0 var(--ink)}
+html[data-design="new"] .shelf-title{font-weight:900}
+html[data-design="new"] .shelf-badge{box-shadow:2px 2px 0 var(--ink)}
+
+/* ボタン / FAB / フォーム */
+html[data-design="new"] .primary-button{background:var(--accent);color:#fff;border:var(--border);
+  border-radius:6px;box-shadow:var(--shadow);font-weight:900;
+  transition:transform var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease)}
+html[data-design="new"] .primary-button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+html[data-design="new"] .secondary-button{border:var(--border);border-radius:6px;box-shadow:3px 3px 0 var(--ink);font-weight:900;background:#fff}
+html[data-design="new"] .secondary-button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+html[data-design="new"] .danger-button{border:2px solid var(--accent);border-radius:6px;font-weight:900}
+html[data-design="new"] .mini-button{border:1.5px solid var(--ink);border-radius:4px;font-weight:700}
+html[data-design="new"] .buy-toggle.is-on{background:var(--yellow);color:var(--ink);border-color:var(--ink)}
+html[data-design="new"] .row-card.is-purchased{border-color:var(--ink);background:var(--surface-2)}
+html[data-design="new"] .fab{background:var(--accent);color:#fff;border:2.5px solid var(--ink);
+  border-radius:8px;box-shadow:5px 5px 0 var(--ink);font-weight:900}
+html[data-design="new"] .field input,html[data-design="new"] .field select,
+html[data-design="new"] .search-field,html[data-design="new"] .sort-field select{
+  border:var(--border);border-radius:6px;background:#fff}
+html[data-design="new"] .search-field:focus-within{outline:3px solid var(--yellow);outline-offset:1px}
+html[data-design="new"] .switch-row input{accent-color:var(--accent)}
+html[data-design="new"] .text-button{color:var(--accent);font-weight:900}
+html[data-design="new"] :focus-visible{outline:3px solid var(--accent)}
+
+/* カレンダー */
+html[data-design="new"] .cal-day{border:var(--border);border-radius:4px;background:#fff}
+html[data-design="new"] .cal-day.is-today{background:var(--yellow);border:2.5px solid var(--ink);font-weight:900}
+html[data-design="new"] .cal-day .dot{background:var(--accent);border-radius:2px}
+html[data-design="new"] .nav-button{border:var(--border);border-radius:6px;box-shadow:3px 3px 0 var(--ink);background:#fff;font-weight:900}
+html[data-design="new"] .month-label{font-weight:900}
+
+/* シート / トースト / ログイン */
+html[data-design="new"] .sheet{border-top:3px solid var(--ink);border-radius:14px 14px 0 0}
+@media (min-width:700px){html[data-design="new"] .sheet{border:3px solid var(--ink);border-radius:10px;box-shadow:6px 6px 0 var(--ink)}}
+html[data-design="new"] .suggestion-list{border:var(--border);border-radius:6px;box-shadow:var(--shadow)}
+html[data-design="new"] .toast{background:var(--ink);color:#fff;border:2px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 rgb(0 0 0/.35)}
+html[data-design="new"] .toast button{color:var(--yellow)}
+html[data-design="new"] .auth-card{border:3px solid var(--ink);border-radius:10px;box-shadow:6px 6px 0 var(--ink)}
+html[data-design="new"] .auth-title{font-weight:900}
+html[data-design="new"] .auth-notice{background:var(--surface-2);border:1.5px solid var(--ink);border-radius:6px}
+html[data-design="new"] .ptr-indicator{background:var(--yellow);color:var(--ink);border:2px solid var(--ink);border-radius:6px;font-weight:900}
+
+/* モーション: 控えめな遷移のみ */
+html[data-design="new"] .view.is-active{animation:bb-new-view var(--dur) var(--ease)}
+@keyframes bb-new-view{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+html[data-design="new"] .row-card,html[data-design="new"] .shelf-card .shelf-cover{
+  transition:transform var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease)}
+@media (hover:hover){
+  html[data-design="new"] .row-card:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+  html[data-design="new"] .shelf-card:hover .shelf-cover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+}
+@media (prefers-reduced-motion:reduce){
+  html[data-design="new"] .view.is-active{animation:none}
+  html[data-design="new"] .row-card,html[data-design="new"] .shelf-card .shelf-cover,
+  html[data-design="new"] .primary-button,html[data-design="new"] .secondary-button{transition:none}
+}

@@ -12,6 +12,16 @@
 <link rel="preconnect" href="https://ndlsearch.ndl.go.jp">
 <link rel="preconnect" href="https://api.openbd.jp">
 <link rel="manifest" href="./manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<script>
+  // デザイン切替（見た目のみ）: 保存済みの選択を描画前に反映し、ちらつきを防ぐ
+  try {
+    document.documentElement.dataset.design =
+      localStorage.getItem("booksbook-design") === "old" ? "old" : "new";
+  } catch (e) { document.documentElement.dataset.design = "new"; }
+</script>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -42,20 +52,20 @@
     </div>
     <nav class="tabbar" aria-label="メイン">
       <button class="tab is-active" data-tab="home" type="button">
-        <span class="tab-icon" aria-hidden="true">⌂</span><span>ホーム</span>
+        <span class="tab-icon" aria-hidden="true"><span class="icon-glyph">⌂</span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span>ホーム</span>
       </button>
       <button class="tab" data-tab="library" type="button">
-        <span class="tab-icon" aria-hidden="true">▤</span><span>一覧</span>
+        <span class="tab-icon" aria-hidden="true"><span class="icon-glyph">▤</span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M4 8h4M4 16h4"/></svg></span><span>一覧</span>
         <span class="tab-badge" id="titleBadge" hidden></span>
       </button>
       <button class="tab" data-tab="calendar" type="button">
-        <span class="tab-icon" aria-hidden="true">▦</span><span>カレンダー</span>
+        <span class="tab-icon" aria-hidden="true"><span class="icon-glyph">▦</span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span>カレンダー</span>
       </button>
       <button class="tab" data-tab="settings" type="button">
-        <span class="tab-icon" aria-hidden="true">⚙</span><span>設定</span>
+        <span class="tab-icon" aria-hidden="true"><span class="icon-glyph">⚙</span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></span><span>設定</span>
       </button>
       <button class="rail-refresh" id="railRefresh" type="button" aria-label="最新の状態に更新">
-        <span class="tab-icon" aria-hidden="true">↻</span><span>更新</span>
+        <span class="tab-icon" aria-hidden="true"><span class="icon-glyph">↻</span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></span><span>更新</span>
       </button>
     </nav>
     <button class="rail-add" id="railAdd" type="button">＋ 作品を追加</button>
@@ -99,7 +109,7 @@
       <h1 id="libraryHeading" class="view-title">登録作品</h1>
       <div class="sticky-tools">
         <div class="search-field">
-          <span aria-hidden="true">🔍</span>
+          <span aria-hidden="true"><span class="icon-glyph">🔍</span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
           <input id="searchInput" type="search" placeholder="作品名・作者・メモで検索" aria-label="作品を検索">
         </div>
         <label class="sort-field">
@@ -137,6 +147,18 @@
     <!-- ===== 設定 ===== -->
     <section class="view" id="view-settings" aria-labelledby="settingsHeading">
       <h1 id="settingsHeading" class="view-title">設定</h1>
+
+      <div class="settings-group">
+        <h2>デザイン</h2>
+        <label class="field">
+          <span>表示デザイン</span>
+          <select id="designSelect">
+            <option value="new">新デザイン</option>
+            <option value="old">旧デザイン</option>
+          </select>
+        </label>
+        <p class="helper">見た目だけが切り替わります。登録データや同期には影響しません。選択はこの端末に保存されます。</p>
+      </div>
 
       <div class="settings-group">
         <h2>通知</h2>
@@ -268,6 +290,19 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./auth.js"></script>
 <script src="./app.js"></script>
+<script>
+  // デザイン切替（見た目のみ）: 設定の選択を保存して html[data-design] に反映
+  (() => {
+    const select = document.getElementById("designSelect");
+    if (!select) return;
+    select.value = document.documentElement.dataset.design === "old" ? "old" : "new";
+    select.addEventListener("change", () => {
+      const design = select.value === "old" ? "old" : "new";
+      document.documentElement.dataset.design = design;
+      try { localStorage.setItem("booksbook-design", design); } catch (e) {}
+    });
+  })();
+</script>
 <script>
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.warn));
